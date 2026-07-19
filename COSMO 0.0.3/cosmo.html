@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>COSMO · 0.0.3</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Inter:wght@300;400;500&display=swap');
+:root{
+  --bg:#030a12; --cy:#00dcff; --cy-dim:rgba(0,220,255,.5); --cy-faint:rgba(0,220,255,.09);
+  --grn:#00ffa2; --amb:#ffb547; --red:#ff5566; --tx:rgba(255,255,255,.82);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--tx);font-family:'Inter',sans-serif;overflow:hidden;height:100vh;width:100vw}
+::-webkit-scrollbar{width:3px}::-webkit-scrollbar-thumb{background:rgba(0,220,255,.18);border-radius:2px}
+canvas#bg{position:fixed;inset:0;pointer-events:none;z-index:0}
+
+#topbar{position:fixed;top:0;left:0;right:0;height:38px;border-bottom:1px solid var(--cy-faint);
+  background:rgba(3,10,18,.97);display:flex;align-items:center;justify-content:space-between;
+  padding:0 20px;z-index:100;font-family:'Space Mono',monospace;font-size:10px;letter-spacing:2px;color:var(--cy-dim)}
+#topbar .center{color:rgba(0,220,255,.95);letter-spacing:6px;font-size:13px}
+#topbar .side{display:flex;align-items:center;gap:16px}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--red);box-shadow:0 0 6px var(--red);display:inline-block;margin-right:6px;animation:pulse 2s infinite}
+.dot.on{background:var(--grn);box-shadow:0 0 6px var(--grn)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+#main{position:fixed;top:38px;left:0;right:0;bottom:26px;display:grid;grid-template-columns:250px 1fr 250px;z-index:10}
+.panel{padding:12px;display:flex;flex-direction:column;gap:10px;overflow-y:auto}
+.panel.left{border-right:1px solid var(--cy-faint)}
+.panel.right{border-left:1px solid var(--cy-faint)}
+.card{background:rgba(0,220,255,.03);border:1px solid rgba(0,220,255,.11);border-radius:8px;padding:10px;flex-shrink:0}
+.label{font-family:'Space Mono',monospace;font-size:9px;letter-spacing:2px;color:var(--cy-dim);margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+.label .val{color:var(--grn)}
+
+.memrow{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.04)}
+.memrow .k{font-family:'Space Mono',monospace;font-size:8px;color:rgba(255,255,255,.35);letter-spacing:1px}
+.memrow .v{font-family:'Space Mono',monospace;font-size:10px;color:var(--cy)}
+
+#mission-list{display:flex;flex-direction:column;gap:6px;max-height:260px;overflow-y:auto}
+.mission{border:1px solid rgba(255,181,71,.22);background:rgba(255,181,71,.04);border-radius:6px;padding:7px 8px;position:relative}
+.mission .mt{font-size:10px;color:rgba(255,255,255,.85);line-height:1.35;padding-right:16px}
+.mission .ms{font-family:'Space Mono',monospace;font-size:8px;letter-spacing:1px;margin-top:3px}
+.mission .mr{font-size:8px;color:rgba(255,255,255,.35);margin-top:3px;line-height:1.4}
+.mission .del{position:absolute;top:4px;right:5px;background:none;border:none;color:rgba(255,85,102,.45);
+  font-family:'Space Mono',monospace;font-size:11px;cursor:pointer;padding:2px 4px;line-height:1}
+.mission .del:hover{color:var(--red)}
+.st-open{color:var(--cy)} .st-in_progress{color:var(--amb)} .st-waiting{color:rgba(255,255,255,.4)}
+.st-done{color:var(--grn)} .st-expired{color:var(--red)}
+.btnrow{display:flex;gap:5px;margin-top:8px}
+.hbtn{flex:1;background:rgba(0,220,255,.06);border:1px solid rgba(0,220,255,.22);color:var(--cy);
+  font-family:'Space Mono',monospace;font-size:8px;letter-spacing:1px;padding:5px 4px;border-radius:4px;cursor:pointer}
+.hbtn:hover{background:rgba(0,220,255,.14)}
+
+#center{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;position:relative;padding-bottom:14px;min-width:0}
+#orb-zone{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;min-height:0}
+#orb-canvas{display:block}
+#orb-status{font-family:'Space Mono',monospace;font-size:11px;letter-spacing:4px;color:rgba(0,220,255,.75);text-align:center}
+#orb-sub{font-family:'Space Mono',monospace;font-size:9px;color:rgba(255,255,255,.2);letter-spacing:2px;margin-top:4px;text-align:center}
+
+#chat{width:100%;max-width:640px;max-height:32vh;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:0 14px;margin:12px 0}
+.msg{font-size:12px;line-height:1.55;padding:8px 11px;border-radius:6px;white-space:pre-wrap;word-wrap:break-word}
+.msg.user{background:rgba(0,220,255,.05);border:1px solid rgba(0,220,255,.13);color:rgba(255,255,255,.6);align-self:flex-end;max-width:85%}
+.msg.ai{background:rgba(0,255,162,.04);border:1px solid rgba(0,255,162,.12);color:rgba(0,255,205,.9);align-self:flex-start;max-width:92%}
+.sender{font-family:'Space Mono',monospace;font-size:7px;letter-spacing:1px;opacity:.45;margin-bottom:3px}
+
+#input-area{display:flex;gap:6px;width:100%;max-width:640px;padding:0 14px}
+#msg-input{flex:1;background:rgba(0,220,255,.04);border:1px solid rgba(0,220,255,.2);border-radius:5px;
+  color:#00eeff;font-family:'Space Mono',monospace;font-size:11px;padding:9px 12px;outline:none;letter-spacing:1px}
+#msg-input::placeholder{color:rgba(0,220,255,.22)}
+#msg-input:focus{border-color:rgba(0,220,255,.45)}
+.sbtn{background:rgba(0,220,255,.08);border:1px solid rgba(0,220,255,.3);color:#00eeff;
+  font-family:'Space Mono',monospace;font-size:10px;padding:9px 14px;border-radius:5px;cursor:pointer}
+.sbtn:hover{background:rgba(0,220,255,.17)}
+.sbtn.rec{background:rgba(255,85,102,.15);border-color:var(--red);color:var(--red)}
+
+#console-card{flex:1;display:flex;flex-direction:column;min-height:0}
+#console{flex:1;font-family:'Space Mono',monospace;font-size:8px;color:rgba(0,220,255,.55);overflow-y:auto;
+  min-height:0;background:rgba(0,0,0,.35);border:1px solid rgba(0,220,255,.07);border-radius:5px;padding:8px;line-height:1.7}
+#console .src{color:rgba(255,255,255,.28)}
+#console .src.memory{color:rgba(0,255,162,.55)} #console .src.missions{color:rgba(255,181,71,.6)}
+#console .src.voice{color:rgba(255,85,140,.6)}
+#console .src.error{color:var(--red)}
+
+#footer{position:fixed;bottom:0;left:0;right:0;height:26px;border-top:1px solid var(--cy-faint);
+  background:rgba(3,10,18,.97);display:flex;align-items:center;justify-content:space-between;padding:0 20px;
+  font-family:'Space Mono',monospace;font-size:8px;letter-spacing:2px;color:rgba(0,220,255,.35);z-index:100}
+@media (max-width:1000px){#main{grid-template-columns:1fr}.panel{display:none}}
+@media (prefers-reduced-motion:reduce){.dot{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+
+<div id="topbar">
+  <div class="side"><span><span class="dot" id="link-dot"></span>LINK</span><span id="model-tag">MODEL: —</span></div>
+  <div class="center">C O S M O</div>
+  <div class="side"><span id="voice-tag">VOICE: —</span><span id="clock">--:--:--</span></div>
+</div>
+
+<div id="main">
+  <div class="panel left">
+    <div class="card">
+      <div class="label">MEMORY CORE <span class="val" id="mem-state">OFFLINE</span></div>
+      <div class="memrow"><span class="k">FATTI ATTIVI</span><span class="v" id="mem-facts">0</span></div>
+      <div class="memrow"><span class="k">ARCHI GRAFO</span><span class="v" id="mem-edges">0</span></div>
+      <div class="memrow"><span class="k">RIASSUNTI</span><span class="v" id="mem-summaries">0</span></div>
+    </div>
+    <div class="card">
+      <div class="label">MISSIONI <span class="val" id="mis-count">0</span></div>
+      <div id="mission-list"><div class="mission" style="opacity:.4"><div class="mt">Nessuna missione attiva.</div></div></div>
+      <div class="btnrow">
+        <button class="hbtn" onclick="wsSend({type:'detect_missions'})">RILEVA</button>
+        <button class="hbtn" onclick="wsSend({type:'run_mission_loop'})">AVANZA</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="center">
+    <div id="orb-zone">
+      <canvas id="orb-canvas" width="420" height="420"></canvas>
+      <div id="orb-status">IN ATTESA DI CONNESSIONE</div>
+      <div id="orb-sub">v0.0.3 · SISTEMA COMPLETO</div>
+    </div>
+    <div id="chat"></div>
+    <div id="input-area">
+      <input id="msg-input" placeholder="parla con cosmo..." autocomplete="off">
+      <button class="sbtn" id="mic-btn" title="Ingresso vocale">MIC</button>
+      <button class="sbtn" id="send-btn">INVIA</button>
+    </div>
+  </div>
+
+  <div class="panel right">
+    <div class="card">
+      <div class="label">SYSTEM <span class="val" id="sys-uptime">—</span></div>
+      <div class="brow"><span class="bk">CPU</span><div class="btrack"><div class="bfill" id="b-cpu" style="width:0%"></div></div><span class="bv" id="v-cpu">—</span></div>
+      <div class="brow"><span class="bk">RAM</span><div class="btrack"><div class="bfill" id="b-ram" style="width:0%"></div></div><span class="bv" id="v-ram">—</span></div>
+      <div class="brow"><span class="bk">DISK</span><div class="btrack"><div class="bfill" id="b-disk" style="width:0%"></div></div><span class="bv" id="v-disk">—</span></div>
+      <div class="brow" id="row-gpu" style="display:none"><span class="bk">GPU</span><div class="btrack"><div class="bfill" id="b-gpu" style="width:0%"></div></div><span class="bv" id="v-gpu">—</span></div>
+      <div class="brow" id="row-vram" style="display:none"><span class="bk">VRAM</span><div class="btrack"><div class="bfill" id="b-vram" style="width:0%"></div></div><span class="bv" id="v-vram">—</span></div>
+      <div class="memrow"><span class="k">BACKUP</span><span class="v" id="bk-info">0</span></div>
+      <div class="btnrow">
+        <button class="hbtn" onclick="wsSend({type:'run_backup'})">BACKUP ORA</button>
+        <button class="hbtn" onclick="wsSend({type:'get_decisions'})">LOG DECISIONI</button>
+      </div>
+    </div>
+    <div class="card" id="console-card">
+      <div class="label">CONSOLE</div>
+      <div id="console"></div>
+    </div>
+  </div>
+</div>
+
+<div id="footer">
+  <span id="session-tag">SESSION: —</span>
+  <span>COSMO 0.0.3 · LOCAL RUNTIME</span>
+  <span id="latency-tag">LAT: — ms</span>
+</div>
+
+<script>
+"use strict";
+const S = { ws:null, session:null, orb:'offline', currentAI:null, ttsQueue:[], ttsPlaying:false,
+            recording:false, recorder:null, chunks:[], voiceAvailable:false };
+const $ = id => document.getElementById(id);
+
+setInterval(()=>{ $('clock').textContent = new Date().toLocaleTimeString('it-IT'); },1000);
+
+// ── sfondo stellare ──
+const bg = $('bg'), bctx = bg.getContext('2d');
+let stars=[];
+function bgResize(){ bg.width=innerWidth; bg.height=innerHeight;
+  stars=Array.from({length:90},()=>({x:Math.random()*bg.width,y:Math.random()*bg.height,r:Math.random()*1.2+.2,p:Math.random()*Math.PI*2}));}
+bgResize(); addEventListener('resize',bgResize);
+(function bgLoop(t){
+  bctx.clearRect(0,0,bg.width,bg.height);
+  for(const s of stars){ const a=.15+.25*Math.abs(Math.sin(t/1600+s.p));
+    bctx.fillStyle=`rgba(0,220,255,${a})`; bctx.beginPath(); bctx.arc(s.x,s.y,s.r,0,7); bctx.fill(); }
+  requestAnimationFrame(bgLoop);
+})(0);
+
+// ── orb neurale ──
+const orb=$('orb-canvas'), octx=orb.getContext('2d');
+const OCX=210, OCY=210;
+const particles=Array.from({length:140},()=>({
+  ang:Math.random()*Math.PI*2, rad:70+Math.random()*70,
+  spd:(.0018+Math.random()*.004)*(Math.random()<.5?-1:1),
+  sz:Math.random()*1.6+.5, ph:Math.random()*Math.PI*2 }));
+const ORB_COLOR={offline:'120,130,140', idle:'0,220,255', thinking:'255,181,71',
+                 speaking:'0,255,162', listening:'255,85,140'};
+(function orbLoop(t){
+  octx.clearRect(0,0,420,420);
+  const col=ORB_COLOR[S.orb]||ORB_COLOR.idle;
+  const boost = S.orb==='thinking'?2.4 : S.orb==='speaking'?1.8 : S.orb==='listening'?2.0 : 1;
+  for(let r=0;r<3;r++){
+    octx.strokeStyle=`rgba(${col},${.10-r*.03})`; octx.lineWidth=1;
+    octx.beginPath(); octx.arc(OCX,OCY,95+r*28+Math.sin(t/900+r)*3,0,7); octx.stroke(); }
+  const pulse=8*Math.sin(t/(S.orb==='thinking'?260:700));
+  const g=octx.createRadialGradient(OCX,OCY,0,OCX,OCY,60+pulse);
+  g.addColorStop(0,`rgba(${col},.55)`); g.addColorStop(.6,`rgba(${col},.12)`); g.addColorStop(1,'rgba(0,0,0,0)');
+  octx.fillStyle=g; octx.beginPath(); octx.arc(OCX,OCY,60+pulse,0,7); octx.fill();
+  for(const p of particles){
+    p.ang+=p.spd*boost;
+    const wob=Math.sin(t/500+p.ph)*6*boost;
+    const x=OCX+Math.cos(p.ang)*(p.rad+wob), y=OCY+Math.sin(p.ang)*(p.rad+wob)*.92;
+    octx.fillStyle=`rgba(${col},${.25+.4*Math.abs(Math.sin(t/800+p.ph))})`;
+    octx.beginPath(); octx.arc(x,y,p.sz,0,7); octx.fill(); }
+  requestAnimationFrame(orbLoop);
+})(0);
+
+function setOrb(state,label){ S.orb=state; if(label) $('orb-status').textContent=label; }
+
+// ── console ──
+function clog(source,message){
+  const box=$('console'), t=new Date().toLocaleTimeString('it-IT');
+  const line=document.createElement('div');
+  line.innerHTML=`<span class="src ${source}">[${t}] ${source}:</span> ${escapeHtml(message)}`;
+  box.appendChild(line);
+  while(box.children.length>200) box.removeChild(box.firstChild);
+  box.scrollTop=box.scrollHeight;
+}
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+// ── chat UI ──
+function addMsg(role,text){
+  const el=document.createElement('div');
+  el.className='msg '+role;
+  el.innerHTML=`<div class="sender">${role==='user'?'TU':'COSMO'}</div><div class="body"></div>`;
+  el.querySelector('.body').textContent=text;
+  $('chat').appendChild(el); $('chat').scrollTop=$('chat').scrollHeight;
+  return el.querySelector('.body');
+}
+
+// ── websocket ──
+function connect(){
+  const ws=new WebSocket('ws://127.0.0.1:8765');
+  S.ws=ws;
+  ws.onopen=()=>{ $('link-dot').classList.add('on'); setOrb('idle','SISTEMA OPERATIVO'); clog('system','collegato al backend'); };
+  ws.onclose=()=>{ $('link-dot').classList.remove('on'); setOrb('offline','CONNESSIONE PERSA — RITENTO');
+    clog('error','connessione persa, riprovo tra 3s'); setTimeout(connect,3000); };
+  ws.onerror=()=>ws.close();
+  ws.onmessage=e=>{ let m; try{m=JSON.parse(e.data);}catch{return;} handle(m); };
+}
+function wsSend(obj){ if(S.ws&&S.ws.readyState===1) S.ws.send(JSON.stringify(obj)); }
+
+function handle(m){
+  switch(m.type){
+    case 'session_info':
+      S.session=m.session_id; S.voiceAvailable=!!m.voice;
+      $('session-tag').textContent='SESSION: '+m.session_id.slice(0,8).toUpperCase();
+      $('model-tag').textContent='MODEL: '+(m.model||'—').toUpperCase();
+      $('voice-tag').textContent='VOICE: '+(m.voice?'ON':'OFF');
+      $('mic-btn').style.display=m.voice?'block':'none';
+      $('mem-state').textContent=m.memory?'ONLINE':'OFF';
+      clog('system',`sessione pronta · memoria ${m.memory?'on':'off'} · missioni ${m.missions?'on':'off'}${m.autopilot?' (autopilota)':''} · voce ${m.voice?'on':'off'}`);
+      wsSend({type:'list_missions'});
+      break;
+    case 'chat_started': break;
+    case 'response_status':
+      if(m.stage==='thinking') setOrb('thinking',m.label.toUpperCase());
+      else if(m.stage==='streaming') setOrb('speaking',m.label.toUpperCase());
+      else if(m.stage==='complete') setOrb('idle','SISTEMA OPERATIVO');
+      break;
+    case 'content':
+      if(!S.currentAI) S.currentAI=addMsg('ai','');
+      S.currentAI.textContent+=m.text; $('chat').scrollTop=$('chat').scrollHeight;
+      break;
+    case 'response_done':
+      S.currentAI=null;
+      if(m.duration_ms) $('latency-tag').textContent='LAT: '+m.duration_ms+' ms';
+      wsSend({type:'get_memory'});
+      break;
+    case 'memory_stats':
+      $('mem-facts').textContent=m.facts??0; $('mem-edges').textContent=m.edges??0;
+      $('mem-summaries').textContent=m.summaries??0;
+      break;
+    case 'missions_list': renderMissions(m); break;
+    case 'console': clog(m.source||'system',m.message||''); break;
+    case 'tts_audio': if(m.audio) queueTTS(m.audio); break;
+    case 'voice_transcript': addMsg('user',m.text); clog('voice','trascritto: '+m.text); break;
+    case 'voice_status': if(m.state==='listening'){ setOrb('listening','IN ASCOLTO'); } break;
+    case 'voice_command_response': break;
+    case 'error':
+      clog('error',m.message||'errore sconosciuto'); setOrb('idle','SISTEMA OPERATIVO');
+      if(m.voice_reset) stopRecordingUI();
+      S.currentAI=null;
+      break;
+    case 'system_stats': renderSystem(m); break;
+    case 'backup_info':
+      $('bk-info').textContent=(m.count||0)+(m.last?' · '+m.last.slice(6,14):'');
+      break;
+    case 'decisions_list':
+      clog('system','── ultime decisioni ──');
+      for(const d of (m.decisions||[]).slice(0,15).reverse())
+        clog(d.actor, d.action+(d.reason?' — '+d.reason:''));
+      break;
+    case 'pong': break;
+  }
+}
+
+// ── missioni ──
+function setBar(id,vid,val,suffix){
+  const f=$(id); if(val==null){return;}
+  f.style.width=Math.min(100,val)+'%';
+  f.className='bfill'+(val>90?' crit':val>70?' warn':'');
+  $(vid).textContent=Math.round(val)+(suffix||'%');
+}
+function renderSystem(m){
+  setBar('b-cpu','v-cpu',m.cpu); setBar('b-ram','v-ram',m.ram); setBar('b-disk','v-disk',m.disk);
+  if(m.gpu!=null){ $('row-gpu').style.display='flex'; setBar('b-gpu','v-gpu',m.gpu); }
+  if(m.vram!=null){ $('row-vram').style.display='flex'; setBar('b-vram','v-vram',m.vram); }
+  const s=m.uptime_s||0,h=Math.floor(s/3600),mn=Math.floor(s%3600/60);
+  $('sys-uptime').textContent=h+'h'+String(mn).padStart(2,'0');
+}
+
+function renderMissions(m){
+  const list=$('mission-list'); list.innerHTML='';
+  const missions=(m.missions||[]).filter(x=>x.status!=='archived');
+  $('mis-count').textContent=missions.filter(x=>['open','in_progress','waiting'].includes(x.status)).length;
+  if(!missions.length){
+    list.innerHTML='<div class="mission" style="opacity:.4"><div class="mt">Nessuna missione attiva.</div></div>'; return; }
+  for(const mi of missions.slice(0,12)){
+    const el=document.createElement('div'); el.className='mission';
+    const next=mi.payload&&mi.payload.next_step?`<div class="mr">→ ${escapeHtml(mi.payload.next_step)}</div>`:'';
+    el.innerHTML=`<button class="del" title="Elimina missione">✕</button>
+      <div class="mt">${escapeHtml(mi.title)}</div>
+      <div class="ms st-${mi.status}">${mi.status.toUpperCase()}${mi.deadline?' · '+mi.deadline.slice(0,10):''}</div>
+      ${mi.reason?`<div class="mr">${escapeHtml(mi.reason)}</div>`:''}${next}`;
+    el.querySelector('.del').onclick=()=>{
+      wsSend({type:'delete_mission', id:mi.id});
+      clog('missions','richiesta eliminazione: '+mi.title);
+    };
+    list.appendChild(el); }
+}
+
+// ── invio chat ──
+function sendChat(){
+  const inp=$('msg-input'), text=inp.value.trim();
+  if(!text||!S.ws||S.ws.readyState!==1) return;
+  addMsg('user',text); inp.value='';
+  wsSend({type:'chat',content:text,request_id:'req-'+Date.now(),session_id:S.session});
+}
+$('send-btn').onclick=sendChat;
+$('msg-input').addEventListener('keydown',e=>{ if(e.key==='Enter') sendChat(); });
+
+// ── TTS playback (in ordine) ──
+function queueTTS(b64){ S.ttsQueue.push(b64); if(!S.ttsPlaying) playNextTTS(); }
+function playNextTTS(){
+  const b64=S.ttsQueue.shift();
+  if(!b64){ S.ttsPlaying=false; return; }
+  S.ttsPlaying=true;
+  const audio=new Audio('data:audio/mp3;base64,'+b64);
+  audio.onended=playNextTTS; audio.onerror=playNextTTS;
+  audio.play().catch(playNextTTS);
+}
+
+// ── microfono ──
+$('mic-btn').onclick=async()=>{
+  if(S.recording){ S.recorder&&S.recorder.stop(); return; }
+  if(!S.voiceAvailable){ clog('voice','voce non attiva sul server — pip install faster-whisper edge-tts'); return; }
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    S.recorder=new MediaRecorder(stream,{mimeType:'audio/webm'});
+    S.chunks=[];
+    S.recorder.ondataavailable=e=>{ if(e.data.size) S.chunks.push(e.data); };
+    S.recorder.onstop=async()=>{
+      stream.getTracks().forEach(t=>t.stop()); stopRecordingUI();
+      const blob=new Blob(S.chunks,{type:'audio/webm'});
+      const b64=await new Promise(res=>{ const r=new FileReader();
+        r.onload=()=>res(r.result.split(',')[1]); r.readAsDataURL(blob); });
+      setOrb('thinking','TRASCRIZIONE');
+      wsSend({type:'voice_input',audio:b64,mime:'audio/webm',request_id:'voice-'+Date.now(),session_id:S.session});
+    };
+    S.recorder.start(); S.recording=true;
+    $('mic-btn').classList.add('rec'); $('mic-btn').textContent='STOP';
+    setOrb('listening','IN ASCOLTO'); clog('voice','registrazione avviata');
+  }catch(err){ clog('error','microfono non disponibile: '+err.message); }
+};
+function stopRecordingUI(){ S.recording=false; $('mic-btn').classList.remove('rec'); $('mic-btn').textContent='MIC'; }
+
+setInterval(()=>wsSend({type:'ping'}),25000);
+clog('system','COSMO 0.0.3 · HUD inizializzato');
+connect();
+</script>
+</body>
+</html>
